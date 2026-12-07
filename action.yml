@@ -161,11 +161,12 @@ runs:
         WORKFLOW: ${{ inputs.workflow }}
         ENGINE_VERSION: ${{ inputs.engine-version }}
         TRACE_VERDICT: ${{ steps.golden.outputs.verdict || '' }}
+        CHECK_EXIT: ${{ steps.check.outputs.exit }}
       run: |
         set -euo pipefail
         python3 "${GITHUB_ACTION_PATH}/scripts/render_comment.py" \
           --check-json "${RUNNER_TEMP}/check.json" \
-          --check-exit "${{ steps.check.outputs.exit }}" \
+          --check-exit "${CHECK_EXIT}" \
           --workflow "${WORKFLOW}" \
           --mermaid "${RUNNER_TEMP}/graph.mmd" \
           --trace-verdict "${TRACE_VERDICT}" \

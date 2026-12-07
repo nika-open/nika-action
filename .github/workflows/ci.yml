@@ -65,6 +65,39 @@ jobs:
             echo "nika ${sub} --help · rc=0"
           done
 
+  install-policy:
+    name: the install policy on real releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: A release attested before the move (0.124.4) verifies with this job's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/legacy"
+          out="$(RUNNER_TEMP="${RUNNER_TEMP}/legacy" GITHUB_PATH=/dev/null \
+            bash scripts/install_nika.sh 0.124.4)"
+          echo "${out}"
+          grep -q '(SHA256 and build provenance verified)' <<< "${out}"
+          grep -q '0\.124\.4' <<< "${out}"
+      - name: A release without verifiable provenance (0.104.0) is refused before any download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if out="$(RUNNER_TEMP="${RUNNER_TEMP}/old" GITHUB_PATH=/dev/null \
+            bash scripts/install_nika.sh 0.104.0)"; then
+            echo "::error::nika 0.104.0 was installed"
+            exit 1
+          fi
+          echo "${out}"
+          grep -qx '::error::nika 0.104.0 has no build provenance this action can verify; set engine-version to 0.105.0, or to 0.107.0 or later' <<< "${out}"
+          test ! -e "${RUNNER_TEMP}/old/nika-bin"
+
   e2e:
     name: the action runs itself (check lane)
     runs-on: ubuntu-latest
