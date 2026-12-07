@@ -14,10 +14,12 @@ Please report vulnerabilities privately via
   provider — still zero keys.
 - **There is no run lane.** An unknown `mode` is refused by name. Executing
   workflows belongs in your own job steps, deliberately.
-- **Checksum-verified install.** The engine binary is downloaded from the
-  pinned GitHub release and verified against the release's `SHA256SUMS`
-  before it runs (fail-closed). Pin the action itself by full SHA for the
-  strongest supply-chain posture:
+- **Checksum- and provenance-verified install.** The engine archive is
+  downloaded from the pinned GitHub release, checked against the release's
+  `SHA256SUMS`, and its GitHub build attestation is verified before it is
+  extracted: the engine's `release.yml` built it at that exact tag, on a
+  GitHub-hosted runner (fail-closed, and `gh` is required). Pin the action
+  itself by full SHA for the strongest supply-chain posture:
   `uses: nika-open/nika-action@<commit-sha> # v1.x.y`. The README's
   quick start shows the current release's pin, kept up to date by the
   release workflow.
@@ -25,13 +27,14 @@ Please report vulnerabilities privately via
   read-only: the sticky comment falls back to the step summary. Do not
   grant `pull_request_target` to work around this — the README says the
   same, on purpose.
-- **The action verifies transfer integrity only.** `SHA256SUMS` ships in the
-  same release as the tarball (trust-on-first-use per release). The engine
-  release also publishes SLSA provenance and a GitHub artifact attestation;
-  this action does not verify them. To check a tarball by hand:
+- **What the provenance check covers.** It binds the archive to the engine
+  repository, its release workflow and the release tag. The engine release
+  also publishes SLSA provenance (`multiple.intoto.jsonl`); this action does
+  not verify that statement. To check a tarball by hand:
   `gh attestation verify <tarball> --repo nika-open/nika`. Releases up to
-  0.124.4 were attested by `supernovae-st/nika`, the engine's name before
-  it moved: verify those with `--repo supernovae-st/nika`.
+  0.124.4 were attested by `supernovae-st/nika`, the engine's name before it
+  moved: the action verifies those, and you can by hand, with
+  `--owner supernovae-st --signer-repo supernovae-st/nika`.
 
 ## Supported versions
 

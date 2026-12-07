@@ -4,11 +4,12 @@ run-name: ci · ${{ inputs.release_heal_nonce || github.event_name }}
 # The action's own proof: (1) the renderer's unit tests run against REAL
 # captured fixtures (clean · broken-JSON · parse-fatal non-JSON), (2) the
 # composite action executes end-to-end on this very repo — install
-# (SHA256SUMS-verified) → check → render → step summary, (3) a smoke lane
-# probes every subcommand this repo teaches against the served release
-# binary — a verb the engine dropped dies HERE, not in a consumer's run.
-# No user-controlled input reaches the shell (the only expression consumed
-# is a step outcome, a runner-controlled enum).
+# (checksum- and provenance-verified) → check → render → step summary,
+# (3) a smoke lane probes every subcommand this repo teaches against the
+# served release binary — a verb the engine dropped dies HERE, not in a
+# consumer's run. No user-controlled input reaches the shell (the only
+# expressions consumed are a step outcome, a runner-controlled enum, and
+# the job token, passed through env).
 
 on:
   push:
@@ -44,7 +45,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the served default (SHA256SUMS-verified)
+      - name: Install the served default (checksum- and provenance-verified)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # the same read release-heal uses: the probe always follows action.yml

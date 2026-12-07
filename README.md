@@ -286,7 +286,7 @@ More in the docs: [cost honesty](https://docs.nika.sh/guides/cost-honesty).
 
 ```mermaid
 flowchart LR
-  pr([Pull request]) --> install["Install nika<br/>SHA256-verified"]
+  pr([Pull request]) --> install["Install nika<br/>provenance-verified"]
   install --> check["nika check<br/>nika inspect"]
   check -.->|mode: test| golden["nika test<br/>offline mock"]
   check --> comment["Comment<br/>and run summary"]
@@ -298,7 +298,8 @@ flowchart LR
 
 The action is a handful of shell steps around the engine. It downloads the
 engine release you pin for the runner's platform, checks it against that
-release's `SHA256SUMS`, audits your file, renders the report and fails the job
+release's `SHA256SUMS` and its GitHub build provenance, audits your file,
+renders the report and fails the job
 when the check fails. Your workflow file is read on your own runner and is
 never sent to a model provider. Workflows can target local models (Ollama,
 llama.cpp, vLLM) or cloud providers (Mistral, Hugging Face, OpenAI, xAI,
@@ -343,9 +344,9 @@ fails after it.
 | `workflow` | required | path to one `.nika` file ([several files?](#checking-several-files)) |
 | `mode` | `check` | `check` or `test`; anything else stops the job |
 | `comment` | `true` | post the comment on `pull_request` events (needs `pull-requests: write`) |
-| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` |
+| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance |
 | `native-strict` | `false` | also fail while the check suggests replacing a shell step with a built-in or MCP tool (`nika check --native-strict`) |
-| `github-token` | `github.token` | token used to post the comment |
+| `github-token` | `github.token` | token used to post the comment and to read the engine's build provenance |
 
 The report is always written to the run's summary too. The default
 `engine-version` follows the engine's latest release ([Versioning](#versioning));
@@ -395,9 +396,11 @@ jobs:
 ## Security
 
 - **Verified download.** Before extracting the engine, the job checks the
-  tarball against the `SHA256SUMS` file published with the same release, and
-  stops on any mismatch. That proves the download is the published file;
-  [SECURITY.md](SECURITY.md) explains what it does not prove.
+  tarball against the `SHA256SUMS` file published with the same release and
+  verifies its GitHub build provenance: the engine's release workflow built
+  it at that exact tag, on a GitHub-hosted runner. It stops on any mismatch,
+  and when `gh` is missing from the runner. [SECURITY.md](SECURITY.md)
+  explains what this proves and what it does not.
 - **No provider keys.** Neither mode needs or reads one.
 - **Forks cannot escalate.** On a pull request from a fork, GitHub gives the
   job a read-only token: the comment is skipped and the report stays in the

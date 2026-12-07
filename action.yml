@@ -30,7 +30,7 @@ inputs:
     required: false
     default: 'true'
   engine-version:
-    description: 'nika release to install (SHA256SUMS-verified download)'
+    description: 'nika release to install (checksum- and build-provenance-verified download)'
     required: false
     default: '0.126.1'
   native-strict:
@@ -38,7 +38,7 @@ inputs:
     required: false
     default: 'false'
   github-token:
-    description: 'Token for the comment upsert (defaults to github.token)'
+    description: 'Token for the comment upsert and the provenance check (defaults to github.token)'
     required: false
     default: ${{ github.token }}
 
@@ -75,9 +75,12 @@ runs:
             ;;
         esac
 
-    - name: Install nika (checksum-verified)
+    - name: Install nika (checksum- and provenance-verified)
       shell: bash
-      run: bash "${GITHUB_ACTION_PATH}/scripts/install_nika.sh" "${{ inputs.engine-version }}"
+      env:
+        ENGINE_VERSION: ${{ inputs.engine-version }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/install_nika.sh" "${ENGINE_VERSION}"
 
     - name: nika check (static pre-flight · no execution · no secrets)
       id: check
