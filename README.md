@@ -344,7 +344,7 @@ fails after it.
 | `workflow` | required | path to one `.nika` file ([several files?](#checking-several-files)) |
 | `mode` | `check` | `check` or `test`; anything else stops the job |
 | `comment` | `true` | post the comment on `pull_request` events (needs `pull-requests: write`) |
-| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance |
+| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance; 0.105.0, or 0.107.0 or later |
 | `native-strict` | `false` | also fail while the check suggests replacing a shell step with a built-in or MCP tool (`nika check --native-strict`) |
 | `github-token` | `github.token` | token used to post the comment and to read the engine's build provenance |
 
@@ -399,8 +399,8 @@ jobs:
   tarball against the `SHA256SUMS` file published with the same release and
   verifies its GitHub build provenance: the engine's release workflow built
   it at that exact tag, on a GitHub-hosted runner. It stops on any mismatch,
-  and when `gh` is missing from the runner. [SECURITY.md](SECURITY.md)
-  explains what this proves and what it does not.
+  and when the runner has no gh, or a gh older than 2.68.0.
+  [SECURITY.md](SECURITY.md) explains what this proves and what it does not.
 - **No provider keys.** Neither mode needs or reads one.
 - **Forks cannot escalate.** On a pull request from a fork, GitHub gives the
   job a read-only token: the comment is skipped and the report stays in the
@@ -428,8 +428,10 @@ Private vulnerability reports and the full security model:
   repository's CI to pass on that exact commit, then tags the next `v1.0.N`,
   moves `v1`, publishes the release and updates the SHA example in the
   [quick start](#quick-start).
-- **You can hold an engine version.** Set `engine-version`; whatever the
-  value, the engine comes from its GitHub release and is verified the same way.
+- **You can hold an engine version.** Set `engine-version`; the engine comes
+  from its GitHub release and is verified the same way. Only releases whose
+  provenance can be verified install: 0.105.0, and 0.107.0 or later. Any
+  other value stops the job before the download, naming those versions.
 
 ## FAQ
 
@@ -496,17 +498,20 @@ engine build and stops with an error on any other platform.
 Issues and pull requests are welcome. Before you open one, run what CI runs:
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_*.py' -v   # renderer + release-heal tests
+python3 -m unittest discover -s scripts -p 'test_*.py' -v   # renderer, installer + release-heal tests
 python3 scripts/suffix_ratchet.py                           # retired-suffix scan
 shellcheck scripts/*.sh
 actionlint
 ```
 
-CI adds two lanes you cannot run offline. A smoke lane installs the default
+CI adds three lanes you cannot run offline. A smoke lane installs the default
 engine and requires every subcommand this README teaches (`check`, `test`,
-`inspect`, `compile`) to answer `--help`. An end-to-end lane runs the action
-on itself: `fixtures/flow.nika` must pass, `fixtures/broken.nika` must fail,
-the `test` mode must pass offline and `mode: run` must be refused.
+`inspect`, `compile`) to answer `--help`. An install-policy lane installs
+0.124.4, the last release attested before the engine moved, with the job's
+own token, and requires 0.104.0 to be refused before any download. An
+end-to-end lane runs the action on itself: `fixtures/flow.nika` must pass,
+`fixtures/broken.nika` must fail, the `test` mode must pass offline and
+`mode: run` must be refused.
 
 <!-- city:map -->
 ## 🦋 The Nika family

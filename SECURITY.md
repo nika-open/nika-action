@@ -18,7 +18,8 @@ Please report vulnerabilities privately via
   downloaded from the pinned GitHub release, checked against the release's
   `SHA256SUMS`, and its GitHub build attestation is verified before it is
   extracted: the engine's `release.yml` built it at that exact tag, on a
-  GitHub-hosted runner (fail-closed, and `gh` is required). Pin the action
+  GitHub-hosted runner (fail-closed; gh 2.68.0 or later is required, and
+  GitHub-hosted runners include it). Pin the action
   itself by full SHA for the strongest supply-chain posture:
   `uses: nika-open/nika-action@<commit-sha> # v1.x.y`. The README's
   quick start shows the current release's pin, kept up to date by the
@@ -31,10 +32,16 @@ Please report vulnerabilities privately via
   repository, its release workflow and the release tag. The engine release
   also publishes SLSA provenance (`multiple.intoto.jsonl`); this action does
   not verify that statement. To check a tarball by hand:
-  `gh attestation verify <tarball> --repo nika-open/nika`. Releases up to
-  0.124.4 were attested by `supernovae-st/nika`, the engine's name before it
-  moved: the action verifies those, and you can by hand, with
-  `--owner supernovae-st --signer-repo supernovae-st/nika`.
+  `gh attestation verify <tarball> --repo nika-open/nika`. Releases from
+  0.107.0 to 0.124.4, and 0.105.0, were attested by `supernovae-st/nika`,
+  the engine's name before it moved: the action verifies those, and you can
+  by hand, with `--owner supernovae-st --signer-workflow
+  supernovae-st/nika/.github/workflows/release.yml`.
+- **Which engine versions install.** Only a release whose provenance can be
+  verified: 0.105.0, and 0.107.0 or later. Releases before 0.105.0 carry no
+  build attestation, and 0.106.0 and 0.106.1 none made at their release
+  tag, so an `engine-version` set to one of them stops the job before any
+  download. There is no way to install an engine without the check.
 
 ## Supported versions
 

@@ -17,7 +17,9 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "scripts" / "install_nika.sh"
 BASH = shutil.which("bash")
-REAL_TOOLS = ("awk", "cat", "chmod", "cp", "grep", "gzip", "mkdir", "sha256sum", "shasum", "tar")
+REAL_TOOLS = (
+    "awk", "cat", "chmod", "cp", "env", "grep", "gzip", "mkdir", "sed", "sha256sum", "shasum", "tar",
+)
 
 FAKE_UNAME = """#!/bin/sh
 case "$1" in
@@ -44,6 +46,10 @@ cp "$src" "$out"
 """
 
 FAKE_GH = """#!/bin/sh
+if [ "$1" = --version ]; then
+  echo "gh version $FAKE_GH_VERSION (2026-12-03)"
+  exit 0
+fi
 printf '%s\\n' "$*" >> "$GH_LOG"
 exit "${FAKE_GH_RC:-0}"
 """
@@ -52,11 +58,15 @@ NEW_IDENTITY = (
     "--repo nika-open/nika "
     "--signer-workflow nika-open/nika/.github/workflows/release.yml"
 )
-LEGACY_IDENTITY = "--owner supernovae-st --signer-repo supernovae-st/nika"
+LEGACY_IDENTITY = (
+    "--owner supernovae-st "
+    "--signer-workflow supernovae-st/nika/.github/workflows/release.yml"
+)
+UNVERIFIABLE = ("0.1.0", "0.90.0", "0.99.0", "0.104.0", "0.104.9", "0.106.0", "0.106.1")
 
 
 def archive_bytes(version):
-    body = f"#!/bin/sh\necho 'nika {version}'\n".encode()
+    body = f"#!/bin/sh\necho \"nika {version} token=${{GH_TOKEN:-unset}}\"\n".encode()
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
         info = tarfile.TarInfo("nika")
@@ -93,18 +103,18 @@ class InstallNika(unittest.TestCase):
         path.write_text(body)
         path.chmod(0o755)
 
-    def publish(self, version, tamper=False):
+    def publish(self, version, wrong_digest=False):
         asset = f"nika-linux-x64-{version}.tar.gz"
         data = archive_bytes(version)
         (self.release / asset).write_bytes(data)
-        digest = hashlib.sha256(data + (b"x" if tamper else b"")).hexdigest()
+        digest = hashlib.sha256(data + (b"x" if wrong_digest else b"")).hexdigest()
         other = hashlib.sha256(b"other").hexdigest()
         (self.release / "SHA256SUMS").write_text(
             f"{other}  nika-macos-arm64-{version}.tar.gz\n{digest}  {asset}\n"
         )
         return asset
 
-    def run_installer(self, version, gh_rc=0):
+    def run_installer(self, version, gh_rc=0, gh_version="2.106.1"):
         env = {
             "PATH": str(self.bin),
             "RUNNER_TEMP": str(self.runner_temp),
@@ -113,6 +123,7 @@ class InstallNika(unittest.TestCase):
             "CURL_LOG": str(self.curl_log),
             "FAKE_RELEASE_DIR": str(self.release),
             "FAKE_GH_RC": str(gh_rc),
+            "FAKE_GH_VERSION": gh_version,
             "GH_TOKEN": "test-token",
         }
         return subprocess.run(
@@ -153,7 +164,7 @@ class InstallNika(unittest.TestCase):
             [str(self.runner_temp / "nika-bin")],
         )
         self.assertIn("(SHA256 and build provenance verified)", result.stdout)
-        self.assertIn("nika 0.126.1", result.stdout)
+        self.assertIn("nika 0.126.1 token=unset", result.stdout)
 
     def test_unverified_provenance_refuses_before_extraction(self):
         self.publish("0.126.1")
@@ -169,7 +180,7 @@ class InstallNika(unittest.TestCase):
         self.assertEqual(self.github_path.read_text(), "")
 
     def test_checksum_mismatch_refuses_before_the_provenance_check(self):
-        self.publish("0.126.1", tamper=True)
+        self.publish("0.126.1", wrong_digest=True)
         result = self.run_installer("0.126.1")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.log(self.gh_log), [])
@@ -178,7 +189,9 @@ class InstallNika(unittest.TestCase):
 
     def test_signer_identity_follows_the_repository_move(self):
         cases = {
-            "0.99.0": LEGACY_IDENTITY,
+            "0.105.0": LEGACY_IDENTITY,
+            "0.107.0": LEGACY_IDENTITY,
+            "0.123.0-preview.1": LEGACY_IDENTITY,
             "0.123.9": LEGACY_IDENTITY,
             "0.124.4": LEGACY_IDENTITY,
             "0.124.5": NEW_IDENTITY,
@@ -200,6 +213,49 @@ class InstallNika(unittest.TestCase):
                         f"--source-ref refs/tags/v{version} --deny-self-hosted-runners"
                     ],
                 )
+
+    def test_unverifiable_releases_are_refused_by_name_before_any_download(self):
+        for version in UNVERIFIABLE:
+            with self.subTest(version=version):
+                self.publish(version)
+                result = self.run_installer(version)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(
+                    result.stdout,
+                    f"::error::nika {version} has no build provenance this action can verify;"
+                    " set engine-version to 0.105.0, or to 0.107.0 or later\n",
+                )
+                self.assertEqual(self.log(self.curl_log), [])
+                self.assertEqual(self.log(self.gh_log), [])
+                self.assertFalse(self.installed().exists())
+
+    def test_gh_older_than_2_68_is_refused_before_any_download(self):
+        self.publish("0.126.1")
+        for version in ("2.45.0", "2.67.1", "1.99.9"):
+            with self.subTest(gh=version):
+                result = self.run_installer("0.126.1", gh_version=version)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(
+                    result.stdout,
+                    f"::error::nika-action needs gh 2.68.0 or later to verify the engine"
+                    f" (found {version}); upgrade gh on this runner\n",
+                )
+                self.assertEqual(self.log(self.curl_log), [])
+                self.assertFalse(self.installed().exists())
+
+    def test_gh_2_68_and_later_install(self):
+        self.publish("0.126.1")
+        for version in ("2.68.0", "2.102.0", "3.0.0"):
+            with self.subTest(gh=version):
+                result = self.run_installer("0.126.1", gh_version=version)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_unreadable_gh_version_is_refused(self):
+        self.publish("0.126.1")
+        result = self.run_installer("0.126.1", gh_version="DEV")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("(found an unreadable version); upgrade gh on this runner", result.stdout)
+        self.assertEqual(self.log(self.curl_log), [])
 
     def test_missing_gh_refuses_before_any_download(self):
         (self.bin / "gh").unlink()
