@@ -41,7 +41,9 @@ Please report vulnerabilities privately via
   verified: 0.105.0, and 0.107.0 or later. Releases before 0.105.0 carry no
   build attestation, and 0.106.0 and 0.106.1 none made at their release
   tag, so an `engine-version` set to one of them stops the job before any
-  download. There is no way to install an engine without the check.
+  download. A pre-release of an allowed version is checked the same way and
+  installs only if its own provenance verifies at its tag. There is no way
+  to install an engine without the check.
 
 ## Supported versions
 

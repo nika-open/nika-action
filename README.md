@@ -47,7 +47,7 @@ notes"*, and Nika writes it as a readable `.nika` workflow. Before
 anything runs, `nika check` shows what the workflow will do, which models
 and tools it uses, what it is allowed to touch and what it can cost,
 without calling a model. You run it when you decide, with the model you
-choose, local or cloud, and every run leaves a tamper-evident record you
+choose, local or cloud, and every run leaves a hash-chained record you
 can verify. One Rust binary, local-first, open source (AGPL-3.0).
 
 | 1 · Say it | 2 · Check it | 3 · Run it | 4 · Prove it |
@@ -344,7 +344,7 @@ fails after it.
 | `workflow` | required | path to one `.nika` file ([several files?](#checking-several-files)) |
 | `mode` | `check` | `check` or `test`; anything else stops the job |
 | `comment` | `true` | post the comment on `pull_request` events (needs `pull-requests: write`) |
-| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance; 0.105.0, or 0.107.0 or later |
+| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance; 0.105.0, or 0.107.0 or later (a pre-release of those too, when its own provenance verifies) |
 | `native-strict` | `false` | also fail while the check suggests replacing a shell step with a built-in or MCP tool (`nika check --native-strict`) |
 | `github-token` | `github.token` | token used to post the comment and to read the engine's build provenance |
 
@@ -430,8 +430,10 @@ Private vulnerability reports and the full security model:
   [quick start](#quick-start).
 - **You can hold an engine version.** Set `engine-version`; the engine comes
   from its GitHub release and is verified the same way. Only releases whose
-  provenance can be verified install: 0.105.0, and 0.107.0 or later. Any
-  other value stops the job before the download, naming those versions.
+  provenance can be verified install: 0.105.0, and 0.107.0 or later. A
+  pre-release of one of those installs only if its own provenance verifies
+  at its tag. An earlier version stops the job before the download, naming
+  those versions.
 
 ## FAQ
 

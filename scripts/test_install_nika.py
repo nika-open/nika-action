@@ -18,7 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "scripts" / "install_nika.sh"
 BASH = shutil.which("bash")
 REAL_TOOLS = (
-    "awk", "cat", "chmod", "cp", "env", "grep", "gzip", "mkdir", "sed", "sha256sum", "shasum", "tar",
+    "awk", "cat", "chmod", "cp", "env", "grep", "gzip", "mkdir", "rm", "sed", "sha256sum", "shasum",
+    "tar",
 )
 
 FAKE_UNAME = """#!/bin/sh
@@ -62,17 +63,30 @@ LEGACY_IDENTITY = (
     "--owner supernovae-st "
     "--signer-workflow supernovae-st/nika/.github/workflows/release.yml"
 )
-UNVERIFIABLE = ("0.1.0", "0.90.0", "0.99.0", "0.104.0", "0.104.9", "0.106.0", "0.106.1")
+UNVERIFIABLE = (
+    "0.1.0", "0.90.0", "0.99.0", "0.104.0", "0.104.9", "0.104.0-rc.1", "0.106.0", "0.106.1",
+    "0.106.0-rc.1",
+)
 
 
-def archive_bytes(version):
-    body = f"#!/bin/sh\necho \"nika {version} token=${{GH_TOKEN:-unset}}\"\n".encode()
+def archive_bytes(version, members=None):
+    """A gzip tarball. `members` lists (name, bytes) for files and
+    (name, None, target) for symbolic links; by default one runnable nika."""
+    if members is None:
+        body = f"#!/bin/sh\necho \"nika {version} token=${{GH_TOKEN:-unset}}\"\n".encode()
+        members = (("nika", body),)
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
-        info = tarfile.TarInfo("nika")
-        info.mode = 0o755
-        info.size = len(body)
-        tar.addfile(info, io.BytesIO(body))
+        for name, data, *link in members:
+            info = tarfile.TarInfo(name)
+            if data is None:
+                info.type = tarfile.SYMTYPE
+                info.linkname = link[0]
+                tar.addfile(info)
+            else:
+                info.mode = 0o755
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
     return buffer.getvalue()
 
 
@@ -103,14 +117,14 @@ class InstallNika(unittest.TestCase):
         path.write_text(body)
         path.chmod(0o755)
 
-    def publish(self, version, wrong_digest=False):
+    def publish(self, version, wrong_digest=False, members=None, listed_as=None):
         asset = f"nika-linux-x64-{version}.tar.gz"
-        data = archive_bytes(version)
+        data = archive_bytes(version, members)
         (self.release / asset).write_bytes(data)
         digest = hashlib.sha256(data + (b"x" if wrong_digest else b"")).hexdigest()
         other = hashlib.sha256(b"other").hexdigest()
         (self.release / "SHA256SUMS").write_text(
-            f"{other}  nika-macos-arm64-{version}.tar.gz\n{digest}  {asset}\n"
+            f"{other}  nika-macos-arm64-{version}.tar.gz\n{digest}  {listed_as or asset}\n"
         )
         return asset
 
@@ -187,6 +201,44 @@ class InstallNika(unittest.TestCase):
         self.assertFalse(self.installed().exists())
         self.assertEqual(self.github_path.read_text(), "")
 
+    def test_an_asset_not_named_exactly_in_the_sums_is_refused_by_name(self):
+        # Dots are not wildcards: a look-alike name does not stand for the asset.
+        self.publish("0.126.1", listed_as="nika-linux-x64-0x126x1xtarxgz")
+        result = self.run_installer("0.126.1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "::error::nika-linux-x64-0.126.1.tar.gz is not listed in the release's"
+            " SHA256SUMS; refusing to install",
+            result.stdout,
+        )
+        self.assertEqual(self.log(self.gh_log), [])
+        self.assertFalse(self.installed().exists())
+
+    def test_an_earlier_install_is_cleared_first(self):
+        stale = self.runner_temp / "nika-bin"
+        stale.mkdir()
+        (stale / "nika").write_text("#!/bin/sh\necho stale\n")
+        (stale / "leftover").write_text("old\n")
+        self.publish("0.126.1", members=(("README", b"no engine here\n"),))
+        result = self.run_installer("0.126.1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "::error::nika-linux-x64-0.126.1.tar.gz holds no regular file named nika;"
+            " refusing to install",
+            result.stdout,
+        )
+        self.assertFalse(self.installed().exists())
+        self.assertFalse((stale / "leftover").exists())
+        self.assertEqual(self.github_path.read_text(), "")
+
+    def test_a_linked_nika_is_refused(self):
+        self.publish("0.126.1", members=(("engine", b"#!/bin/sh\n"), ("nika", None, "engine")))
+        result = self.run_installer("0.126.1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("holds no regular file named nika; refusing to install", result.stdout)
+        self.assertNotIn("installed nika", result.stdout)
+        self.assertEqual(self.github_path.read_text(), "")
+
     def test_signer_identity_follows_the_repository_move(self):
         cases = {
             "0.105.0": LEGACY_IDENTITY,
@@ -194,6 +246,7 @@ class InstallNika(unittest.TestCase):
             "0.123.0-preview.1": LEGACY_IDENTITY,
             "0.123.9": LEGACY_IDENTITY,
             "0.124.4": LEGACY_IDENTITY,
+            "0.105.0-rc.1": LEGACY_IDENTITY,
             "0.124.5": NEW_IDENTITY,
             "0.125.0": NEW_IDENTITY,
             "0.126.1": NEW_IDENTITY,
