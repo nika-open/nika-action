@@ -51,15 +51,22 @@ esac
 ASSET="nika-${PLATFORM}-${VERSION}.tar.gz"
 BASE="https://github.com/nika-open/nika/releases/download/v${VERSION}"
 DEST="${RUNNER_TEMP:-/tmp}/nika-bin"
+# A folder left by an earlier install on a reused runner starts empty, so
+# only this release's files can end up on the PATH.
+rm -rf "${DEST}"
 mkdir -p "${DEST}"
 cd "${DEST}"
 
 curl -fsSL --retry 3 "${BASE}/${ASSET}" -o "${ASSET}"
 curl -fsSL --retry 3 "${BASE}/SHA256SUMS" -o SHA256SUMS
 
-# verify: exact line for our asset, checked with whatever checksum tool the
-# runner has (linux: sha256sum · macos: shasum -a 256)
-grep " ${ASSET}\$" SHA256SUMS > expected.sums
+# verify: the line naming exactly our asset, checked with whatever checksum
+# tool the runner has (linux: sha256sum · macos: shasum -a 256)
+awk -v asset="${ASSET}" '$2 == asset' SHA256SUMS > expected.sums
+if [ ! -s expected.sums ]; then
+  echo "::error::${ASSET} is not listed in the release's SHA256SUMS; refusing to install"
+  exit 1
+fi
 if command -v sha256sum > /dev/null; then
   sha256sum -c expected.sums
 else
@@ -85,7 +92,11 @@ if ! gh attestation verify "${ASSET}" "${identity[@]}" \
   exit 1
 fi
 
-tar xzf "${ASSET}"
+tar --no-same-owner -xzf "${ASSET}"
+if [ -L nika ] || [ ! -f nika ]; then
+  echo "::error::${ASSET} holds no regular file named nika; refusing to install"
+  exit 1
+fi
 chmod +x nika
 echo "${DEST}" >> "${GITHUB_PATH:-/dev/null}"
 echo "installed nika ${VERSION} (${PLATFORM}) → ${DEST}/nika (SHA256 and build provenance verified)"

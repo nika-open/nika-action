@@ -89,12 +89,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if out="$(RUNNER_TEMP="${RUNNER_TEMP}/old" GITHUB_PATH=/dev/null \
-            bash scripts/install_nika.sh 0.104.0)"; then
-            echo "::error::nika 0.104.0 was installed"
+          rc=0
+          out="$(RUNNER_TEMP="${RUNNER_TEMP}/old" GITHUB_PATH=/dev/null \
+            bash scripts/install_nika.sh 0.104.0)" || rc=$?
+          echo "${out}"
+          if [ "${rc}" -ne 1 ]; then
+            echo "::error::the refusal of nika 0.104.0 exited ${rc}, not 1"
             exit 1
           fi
-          echo "${out}"
           grep -qx '::error::nika 0.104.0 has no build provenance this action can verify; set engine-version to 0.105.0, or to 0.107.0 or later' <<< "${out}"
           test ! -e "${RUNNER_TEMP}/old/nika-bin"
 
