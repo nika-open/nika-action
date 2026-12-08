@@ -60,9 +60,10 @@ cd "${DEST}"
 curl -fsSL --retry 3 "${BASE}/${ASSET}" -o "${ASSET}"
 curl -fsSL --retry 3 "${BASE}/SHA256SUMS" -o SHA256SUMS
 
-# verify: the line naming exactly our asset, checked with whatever checksum
-# tool the runner has (linux: sha256sum · macos: shasum -a 256)
-awk -v asset="${ASSET}" '$2 == asset' SHA256SUMS > expected.sums
+# verify: the line naming exactly our asset, in text or binary mode
+# (`<hash>  name` or `<hash> *name`), checked with whatever checksum tool the
+# runner has (linux: sha256sum · macos: shasum -a 256)
+awk -v asset="${ASSET}" '$2 == asset || $2 == "*" asset' SHA256SUMS > expected.sums
 if [ ! -s expected.sums ]; then
   echo "::error::${ASSET} is not listed in the release's SHA256SUMS; refusing to install"
   exit 1
