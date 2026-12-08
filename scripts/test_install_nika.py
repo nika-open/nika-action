@@ -117,14 +117,15 @@ class InstallNika(unittest.TestCase):
         path.write_text(body)
         path.chmod(0o755)
 
-    def publish(self, version, wrong_digest=False, members=None, listed_as=None):
+    def publish(self, version, wrong_digest=False, members=None, listed_as=None, mode=" "):
+        """`mode` is the character before the name: " " for text, "*" for binary."""
         asset = f"nika-linux-x64-{version}.tar.gz"
         data = archive_bytes(version, members)
         (self.release / asset).write_bytes(data)
         digest = hashlib.sha256(data + (b"x" if wrong_digest else b"")).hexdigest()
         other = hashlib.sha256(b"other").hexdigest()
         (self.release / "SHA256SUMS").write_text(
-            f"{other}  nika-macos-arm64-{version}.tar.gz\n{digest}  {listed_as or asset}\n"
+            f"{other}  nika-macos-arm64-{version}.tar.gz\n{digest} {mode}{listed_as or asset}\n"
         )
         return asset
 
@@ -214,6 +215,20 @@ class InstallNika(unittest.TestCase):
         self.assertEqual(self.log(self.gh_log), [])
         self.assertFalse(self.installed().exists())
 
+    def test_a_binary_mode_line_in_the_sums_is_read(self):
+        self.publish("0.126.1", mode="*")
+        result = self.run_installer("0.126.1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(self.installed().is_file())
+
+    def test_a_binary_mode_line_with_another_digest_is_refused(self):
+        self.publish("0.126.1", wrong_digest=True, mode="*")
+        result = self.run_installer("0.126.1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("is not listed", result.stdout)
+        self.assertEqual(self.log(self.gh_log), [])
+        self.assertFalse(self.installed().exists())
+
     def test_an_earlier_install_is_cleared_first(self):
         stale = self.runner_temp / "nika-bin"
         stale.mkdir()
@@ -247,6 +262,8 @@ class InstallNika(unittest.TestCase):
             "0.123.9": LEGACY_IDENTITY,
             "0.124.4": LEGACY_IDENTITY,
             "0.105.0-rc.1": LEGACY_IDENTITY,
+            "0.124.4-rc.1": LEGACY_IDENTITY,
+            "0.124.5-rc.1": NEW_IDENTITY,
             "0.124.5": NEW_IDENTITY,
             "0.125.0": NEW_IDENTITY,
             "0.126.1": NEW_IDENTITY,
