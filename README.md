@@ -48,7 +48,7 @@ anything runs, `nika check` shows what the workflow will do, which models
 and tools it uses, what it is allowed to touch and what it can cost,
 without calling a model. You run it when you decide, with the model you
 choose, local or cloud, and every run leaves a hash-chained record you
-can verify. One Rust binary, local-first, open source (AGPL-3.0).
+can verify. One Rust binary, local-first, open source (Apache-2.0).
 
 | 1 · Say it | 2 · Check it | 3 · Run it | 4 · Prove it |
 |:---:|:---:|:---:|:---:|
@@ -493,7 +493,7 @@ engine build and stops with an error on any other platform.
 - [Quickstart](https://docs.nika.sh/integrations/quickstart): write your first workflow
 - [Nika everywhere](https://docs.nika.sh/integrations/everywhere): install paths, editors, agents, skills, MCP, CI and SDKs on one page
 - [Machine surfaces](https://docs.nika.sh/reference/machine-surfaces): what `nika check --json` contains, the report this action renders
-- [The engine](https://github.com/nika-open/nika) (Rust, AGPL-3.0-or-later) and [the language specification](https://github.com/nika-open/nika-spec) (Apache-2.0)
+- [The engine](https://github.com/nika-open/nika) (Rust, Apache-2.0) and [the language specification](https://github.com/nika-open/nika-spec) (Apache-2.0)
 
 ## Contributing
 
@@ -548,5 +548,6 @@ define the language or the checks.
 ## License
 
 [Apache-2.0](LICENSE). The engine this action downloads is licensed
-separately, under AGPL-3.0-or-later; calling it as a separate process imposes
-nothing on your repository. Security reports: [SECURITY.md](SECURITY.md).
+separately: Nika is under Apache-2.0 from 0.127.0; earlier versions stay under
+AGPL-3.0-or-later. Calling it as a separate process imposes nothing on your
+repository. Security reports: [SECURITY.md](SECURITY.md).
