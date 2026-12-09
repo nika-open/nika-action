@@ -344,7 +344,7 @@ fails after it.
 | `workflow` | required | path to one `.nika` file ([several files?](#checking-several-files)) |
 | `mode` | `check` | `check` or `test`; anything else stops the job |
 | `comment` | `true` | post the comment on `pull_request` events (needs `pull-requests: write`) |
-| `engine-version` | `0.126.1` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance; 0.105.0, or 0.107.0 or later (a pre-release of those too, when its own provenance verifies) |
+| `engine-version` | `0.127.0` | the engine release to install, verified against the release's `SHA256SUMS` and its build provenance; 0.105.0, or 0.107.0 or later (a pre-release of those too, when its own provenance verifies) |
 | `native-strict` | `false` | also fail while the check suggests replacing a shell step with a built-in or MCP tool (`nika check --native-strict`) |
 | `github-token` | `github.token` | token used to post the comment and to read the engine's build provenance |
 
