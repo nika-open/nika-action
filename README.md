@@ -107,7 +107,7 @@ comments. A clean check passes; findings fail the job.
 > keeps the example below current.
 
 ```yaml
-      - uses: nika-open/nika-action@538619d3fb6c671f8f825cdaab2df8b26d0c44e7 # v1.0.41
+      - uses: nika-open/nika-action@faa8e1b6936a2b047235be18e674737674095c57 # v1.0.42
 ```
 
 <details>
